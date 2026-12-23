@@ -1,0 +1,61 @@
+{
+  "name": "sample_rv32imc_oob",
+  "status": "PROVEN_UNSAT",
+  "independent_smt2_recheck": "UNSAT",
+  "logic": "QF_ABV",
+  "abi": "ilp32_leaf",
+  "mode": "buggy_only",
+  "tier": "BuggyOnly_Enum(bounds_ge_32)",
+  "err_ret": 0,
+  "has_err_ret": true,
+  "bad_pred": "b_trap",
+  "null_guard_bytes": 0,
+  "has_cont_loop": false,
+  "z3_proof_ms": 60.84,
+  "buf_reg": 10,
+  "buf_len": 32,
+  "base_pc": "0x0",
+  "orig_len": 4,
+  "patched_len": 8,
+  "orig_words": [
+    "0x00259593",
+    "0x00b507b3",
+    "0x00c7a023",
+    "0x00c00533"
+  ],
+  "patched_words": [
+    "0x00259593",
+    "0x00b507b3",
+    "0x02000e13",
+    "0x01c5e663",
+    "0x00000513",
+    "0x00008067",
+    "0x00c7a023",
+    "0x00c00533"
+  ],
+  "smt2_file": "sample_rv32imc_oob.smt2",
+  "smt2_sha256": "47b52755a497f1f54e0f4a79e90086ea6428e911979c4f91e5df23a6a4315b4b",
+  "proof_scope_disclaimer": {
+    "schema_version": "1.0",
+    "abi": "ilp32_leaf",
+    "mode": "buggy_only",
+    "summary": "Z3 QF_ABV/QF_BV proof holds strictly under the listed ABI, memory, and model assumptions.",
+    "assumptions": [
+      "ABI assumption: RISC-V ILP32 leaf-function ABI: preserves {a0, a1, ra, sp, gp, tp, s0..s11} + modeled memory; treats {t0..t6, a2..a7} as free caller-saved scratch.",
+      "Sequential single-threaded RV32IM execution inside the modeled 32-bit address space.",
+      "Buffer alignment/non-wrap: x10 is 4-byte aligned and x10 + 32 <= 2^32."
+    ],
+    "not_covered": [
+      "interrupts_and_exceptions",
+      "concurrency_and_mmio_side_effects",
+      "external_callee_internal_bugs",
+      "functional_behavior_on_bad_pred_inputs"
+    ],
+    "not_covered_descriptions": {
+      "interrupts_and_exceptions": "Does NOT model asynchronous interrupts, hardware traps, or exceptions outside modeled memory bounds.",
+      "concurrency_and_mmio_side_effects": "Does NOT prove absence of concurrency races, MMIO side effects, or timing/power side-channels.",
+      "external_callee_internal_bugs": "Does NOT verify internal implementations of external callees (modeled as uninterpreted summaries).",
+      "functional_behavior_on_bad_pred_inputs": "Does NOT constrain functional behavior on bad-pred inputs beyond clean error return and zero side effects."
+    }
+  }
+}

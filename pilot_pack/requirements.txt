@@ -1,0 +1,12 @@
+# Minimal Python Dependencies by Entrypoint (Zero PyTorch, Zero Network)
+#
+# 1. audit_elf.py (read-only --counts-only ELF scanner; ZERO DLLs, ZERO Z3, ZERO NumPy):
+pyelftools>=0.30
+
+# 2. verify_cert.py (standalone third-party .smt2/.cert.json checker; ZERO DLLs, ZERO NumPy):
+z3-solver>=4.12
+
+# 3. patch_elf.py & demo_3min.py (also require numpy + native shared lib):
+#    - Windows x64: prebuilt .dll files are already included under runtime/
+#    - Linux/macOS: run `bash runtime/build_native.sh` once (C++20 compiler required)
+numpy>=1.24

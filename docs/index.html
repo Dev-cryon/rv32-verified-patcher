@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>rv32-verified-patcher — Offline Z3-Verified Embedded ELF Hot-Patching</title>
+  <style>
+    :root {
+      --bg: #0b0f14;
+      --panel: #121821;
+      --border: #243041;
+      --text: #e6edf3;
+      --muted: #9aa7b8;
+      --accent: #3fb950;
+      --accent-2: #58a6ff;
+      --warn: #d29922;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: var(--sans); background: var(--bg); color: var(--text); line-height: 1.55; }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 36px 20px 64px; }
+    header { border-bottom: 1px solid var(--border); padding-bottom: 28px; margin-bottom: 32px; }
+    .tag { display: inline-block; font-family: var(--mono); font-size: 12px; color: var(--accent); border: 1px solid var(--accent); border-radius: 999px; padding: 3px 10px; margin-bottom: 14px; }
+    h1 { font-size: clamp(28px, 4.5vw, 42px); line-height: 1.15; margin: 0 0 14px; letter-spacing: -0.02em; }
+    .lead { font-size: 18px; color: var(--muted); max-width: 760px; margin: 0 0 22px; }
+    .cta-row { display: flex; flex-wrap: wrap; gap: 12px; }
+    .btn { display: inline-block; padding: 10px 18px; border-radius: 6px; font-weight: 600; text-decoration: none; font-size: 15px; border: 1px solid var(--border); color: var(--text); background: var(--panel); }
+    .btn-primary { background: var(--accent); color: #041007; border-color: var(--accent); }
+    .alert { background: #1a160c; border: 1px solid #594112; border-left: 4px solid var(--warn); padding: 14px 16px; border-radius: 6px; margin: 24px 0 32px; font-size: 14px; color: #e8d39a; }
+    h2 { font-size: 22px; margin: 36px 0 14px; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin: 18px 0; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 18px; }
+    .card h3 { margin: 0 0 6px; font-size: 17px; }
+    .price { font-family: var(--mono); font-size: 22px; color: var(--accent-2); margin: 4px 0 10px; }
+    .card ul { margin: 10px 0 0; padding-left: 18px; color: var(--muted); font-size: 14px; }
+    pre { background: #070a0e; border: 1px solid var(--border); border-radius: 6px; padding: 14px; overflow-x: auto; font-family: var(--mono); font-size: 13px; color: #c9d1d9; }
+    table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 14px; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; background: var(--panel); }
+    .num { font-family: var(--mono); color: var(--accent); white-space: nowrap; }
+    footer { margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--border); color: var(--muted); font-size: 13px; }
+    a { color: var(--accent-2); }
+    code { font-family: var(--mono); font-size: 0.92em; background: #161e29; padding: 1px 5px; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <span class="tag">MIT OPEN SOURCE &middot; ZERO NETWORK &middot; RV32IM / RV32IMC</span>
+      <h1>Offline, Z3-Verified Binary Hot-Patching for Embedded ELFs</h1>
+      <p class="lead">Audit and patch compiled RISC-V firmware completely air-gapped. Every patch emits a standalone stock-<code>z3</code> <code>.smt2</code> proof certificate, explicit non-claims, fail-closed ABI checks, and SHA-256-verified rollback.</p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="https://github.com/Dev-cryon/rv32-verified-patcher">Get the 247 KB Pilot Pack</a>
+        <a class="btn" href="mailto:natanwitkowski18@gmail.com?subject=Offline%20Firmware%20Patch%20Audit">Book a Free Counts-Only Audit</a>
+      </div>
+    </header>
+
+    <div class="alert">
+      <strong>EU Cyber Resilience Act (CRA) Deadline Note:</strong> Mandatory reporting of actively exploited vulnerabilities (Article 69(3)) went live <strong>September 11, 2026</strong> &mdash; including legacy products on the market &mdash; ahead of full enforcement on <strong>December 11, 2027</strong> (5-year minimum support window). Use this tool when full source rebuilds are unavailable, EOL, or blocked by slow re-certification.
+    </div>
+
+    <h2>Quickstart (Zero Cloud, Zero Build for Auditing)</h2>
+    <pre><code># Linux / macOS
+pip install pyelftools
+python3 audit_elf.py samples/rv32imc_oob_demo.elf --out telemetry.json   # counts-only, zero DLLs
+bash runtime/build_native.sh &amp;&amp; python3 demo_3min.py                    # full patch + Z3 + rollback</code></pre>
+    <p style="color:var(--muted);font-size:14px;">Default telemetry emits <strong>aggregate counts only</strong> (<code>v2.8_counts_only</code>): zero symbols, zero hashes, zero file paths, zero binary bytes. Verified by AST zero-network scan across 32 Python files and a live runtime socket trap (0 calls).</p>
+
+    <h2>Balanced Evidence (Broad Benchmarks First, Selected Demos Second)</h2>
+    <table>
+      <thead>
+        <tr><th>Benchmark</th><th>Result</th><th>Honest Boundary / Failure Mode</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>4 Unmodified C Libraries<br><span style="color:var(--muted)"><code>c_algorithms</code>, <code>zstd</code>, <code>libtomcrypt</code>, <code>mbedtls</code> (n=102)</span></td>
+          <td class="num">73 / 102 (71.6%)</td>
+          <td>Exact parity on RV32IM &amp; RV32IMC (3,837 16-bit RVC insns expanded). Refusals: 16 <code>len_gt_64</code>, 13 <code>indirect_jalr</code>.</td>
+        </tr>
+        <tr>
+          <td>Real GCC Leaf Corpus<br><span style="color:var(--muted)"><code>corpus_scaled</code> (n=2,373)</span></td>
+          <td class="num">2,290 / 2,373 (96.5%)</td>
+          <td>Tarjan SCC: 61.2% acyclic + 35.3% pre-loop guard. Refused: 62 <code>len_gt_64</code>, 16 entry loops, 5 long prefix.</td>
+        </tr>
+        <tr>
+          <td>Unselected Real Git Commits<br><span style="color:var(--muted)">Commit-Miner v4.1, <code>__LINE__</code>-filtered (n=57)</span></td>
+          <td class="num">11 / 57 (19.3%)</td>
+          <td>Remaining 46/57 are multi-site/non-guard structural edits and call-arg rewrites; loop-body fixes are out of scope today.</td>
+        </tr>
+        <tr>
+          <td>Selected E2E ELF Demos<br><span style="color:var(--muted)">9 zero-ref + 4 loop + 7 commit + 2 RV32IMC</span></td>
+          <td class="num">22 / 22 (100%)</td>
+          <td>100% dual-emu parity, 0 Z3 timeouts, standalone stock-<code>z3</code> <code>.smt2</code> <code>UNSAT</code> (15&ndash;90 ms).</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>Service &amp; Pilot Options</h2>
+    <div class="grid">
+      <div class="card">
+        <h3>Tier 0 &middot; Free OSS Audit</h3>
+        <div class="price">$0</div>
+        <p style="font-size:14px;color:var(--muted);margin:0;">Self-service MIT scanner for design partners.</p>
+        <ul>
+          <li>Run <code>audit_elf.py</code> offline on your host</li>
+          <li>Share only <code>v2.8_counts_only</code> counts JSON</li>
+          <li>Receive a 1-page patchability brief</li>
+          <li>Vote on next ISA (Cortex-M vs deeper RV32)</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Tier 1 &middot; Verified Patch Sprint</h3>
+        <div class="price">$2,500 &ndash; $5,000</div>
+        <p style="font-size:14px;color:var(--muted);margin:0;">Fixed fee &middot; 5 business days &middot; 1&ndash;3 CVEs.</p>
+        <ul>
+          <li>Entry-guard or acyclic ELF hot-patch</li>
+          <li>Standalone stock-<code>z3</code> <code>.smt2</code> + <code>verify_cert.py</code></li>
+          <li>Human-readable <code>.diff.txt</code> &amp; <code>SAFETY.md</code></li>
+          <li>Atomic <code>.orig.bak</code> + SHA-256 <code>--rollback</code></li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Tier 2 &middot; CRA Containment Retainer</h3>
+        <div class="price">$3,000 &ndash; $6,000/mo</div>
+        <p style="font-size:14px;color:var(--muted);margin:0;">Ongoing EOL / vendor-blob coverage.</p>
+        <ul>
+          <li>Priority turnaround on scoped firmware CVEs</li>
+          <li>Custom compiler-flag &amp; ABI tuning</li>
+          <li>CI integration &amp; evidence-pack templates</li>
+          <li>Early access to Thumb-2 / AArch64 lifters</li>
+        </ul>
+      </div>
+    </div>
+
+    <h2>Explicit Proof-Scope Boundaries (<code>SAFETY.md</code>)</h2>
+    <p style="color:var(--muted);font-size:14px;">A certificate proves behavioral equivalence outside <code>--bad-pred</code> under the declared ABI (<code>ilp32_leaf</code> or <code>s31</code>). It explicitly does <strong>not</strong> prove absence of: (1) interrupts/exceptions, (2) concurrency/MMIO side effects, (3) bugs inside external callees, or (4) functional behavior on <code>--bad-pred</code> inputs beyond clean error return and zero side effects. Historical loop-body fixes are out of scope today.</p>
+
+    <footer>
+      Contact: <a href="mailto:natanwitkowski18@gmail.com">natanwitkowski18@gmail.com</a> &middot; Source: <a href="https://github.com/Dev-cryon/rv32-verified-patcher">https://github.com/Dev-cryon/rv32-verified-patcher</a> &middot; License: MIT &middot; Zero tracking, zero cookies, zero external scripts.
+    </footer>
+  </div>
+</body>
+</html>

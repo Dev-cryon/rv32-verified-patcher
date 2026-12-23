@@ -1,0 +1,57 @@
+name: pilot_pack cross-platform CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify-pilot-pack:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: pilot_pack
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Test pure-Python audit_elf.py (zero DLLs, pyelftools only)
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "pyelftools>=0.30"
+          python audit_elf.py samples/rv32imc_oob_demo.elf --out /tmp/telemetry.json
+
+      - name: Test standalone verify_cert.py (zero DLLs, stock z3 only)
+        shell: bash
+        run: |
+          python -m pip install "z3-solver>=4.12"
+          python verify_cert.py samples/sample_rv32imc_oob.cert.json
+
+      - name: Install numpy & build native C++20 libraries (Linux/macOS)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          python -m pip install "numpy>=1.24"
+          bash runtime/build_native.sh
+
+      - name: Install numpy (Windows uses prebuilt .dll)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          python -m pip install "numpy>=1.24"
+
+      - name: Run end-to-end 3-minute walkthrough (demo_3min.py)
+        shell: bash
+        run: python demo_3min.py
