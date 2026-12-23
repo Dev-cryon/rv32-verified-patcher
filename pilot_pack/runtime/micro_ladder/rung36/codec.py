@@ -513,53 +513,57 @@ def tuples_to_words_np(tuples: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
     return w, first_pad
 
 
-@torch.no_grad()
-def check_rung36_contradictions_torch(tuples: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
-    """0.00%-FP Static Contradiction-Boundary Harvester for L<=24 forward-DAG RV32I functions."""
-    b, L, _ = tuples.shape
-    dev = tuples.device
-    op = tuples[:, :, F_OP].long()
-    rd = tuples[:, :, F_RD].long()
-    rs1 = tuples[:, :, F_RS1].long()
-    im0 = tuples[:, :, F_IM0].long()
-    im1 = tuples[:, :, F_IM1].long()
-    im2 = tuples[:, :, F_IM2].long()
+if torch is not None:
+    @torch.no_grad()
+    def check_rung36_contradictions_torch(tuples: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
+        """0.00%-FP Static Contradiction-Boundary Harvester for L<=24 forward-DAG RV32I functions."""
+        b, L, _ = tuples.shape
+        dev = tuples.device
+        op = tuples[:, :, F_OP].long()
+        rd = tuples[:, :, F_RD].long()
+        rs1 = tuples[:, :, F_RS1].long()
+        im0 = tuples[:, :, F_IM0].long()
+        im1 = tuples[:, :, F_IM1].long()
+        im2 = tuples[:, :, F_IM2].long()
 
-    is_mask = op == OP_MASK
-    is_pad = op == OP_PAD
-    is_act = (op >= 1) & (op <= 35)
-    has_rd = (op >= 1) & (op <= 26)
-    is_br = (op >= OP_BEQ) & (op <= OP_BGEU)
+        is_mask = op == OP_MASK
+        is_pad = op == OP_PAD
+        is_act = (op >= 1) & (op <= 35)
+        has_rd = (op >= 1) & (op <= 26)
+        is_br = (op >= OP_BEQ) & (op <= OP_BGEU)
 
-    seen_pad = torch.cumsum(is_pad.to(torch.int32), dim=1) > 0
-    pos = torch.arange(L, device=dev).unsqueeze(0)
-    err_pad = (is_act & seen_pad) | (is_pad & (pos == 0))
+        seen_pad = torch.cumsum(is_pad.to(torch.int32), dim=1) > 0
+        pos = torch.arange(L, device=dev).unsqueeze(0)
+        err_pad = (is_act & seen_pad) | (is_pad & (pos == 0))
 
-    fa = FIELD_ACTIVE_TORCH.to(dev)[op.clamp(0, NUM_OPS - 1)]
-    bad_r = (fa[:, :, F_RD : F_RS2 + 1] & (tuples[:, :, F_RD : F_RS2 + 1].long() >= 32)).any(dim=-1)
-    bad_i = (fa[:, :, F_IM0:] & (tuples[:, :, F_IM0:].long() >= 16)).any(dim=-1)
-    bad_sh = ((op >= OP_SLLI) & (op <= OP_SRAI)) & (im1 > 1)
-    err_field = is_act & (bad_r | bad_i | bad_sh)
+        fa = FIELD_ACTIVE_TORCH.to(dev)[op.clamp(0, NUM_OPS - 1)]
+        bad_r = (fa[:, :, F_RD : F_RS2 + 1] & (tuples[:, :, F_RD : F_RS2 + 1].long() >= 32)).any(dim=-1)
+        bad_i = (fa[:, :, F_IM0:] & (tuples[:, :, F_IM0:].long() >= 16)).any(dim=-1)
+        bad_sh = ((op >= OP_SLLI) & (op <= OP_SRAI)) & (im1 > 1)
+        err_field = is_act & (bad_r | bad_i | bad_sh)
 
-    is_nop = (op == OP_ADDI) & (rd == 0) & (rs1 == 0) & (im0 == 0) & (im1 == 0) & (im2 == 0)
-    err_x0 = is_act & (~err_field) & has_rd & (rd == 0) & (~is_nop)
+        is_nop = (op == OP_ADDI) & (rd == 0) & (rs1 == 0) & (im0 == 0) & (im1 == 0) & (im2 == 0)
+        err_x0 = is_act & (~err_field) & has_rd & (rd == 0) & (~is_nop)
 
-    imm12_u = (im0 & 0xF) | ((im1 & 0xF) << 4) | ((im2 & 0xF) << 8)
-    imm12_s = torch.where(imm12_u >= 2048, imm12_u - 4096, imm12_u)
-    is_mem4 = (op == OP_LW) | (op == OP_SW)
-    is_mem2 = (op == OP_LH) | (op == OP_LHU) | (op == OP_SH)
-    is_mem1 = (op == OP_LB) | (op == OP_LBU) | (op == OP_SB)
-    err_mem = is_act & (~err_field) & (rs1 == 0) & (
-        (is_mem4 & (((imm12_s & 3) != 0) | (imm12_s < 0) | (imm12_s > 65532)))
-        | (is_mem2 & (((imm12_s & 1) != 0) | (imm12_s < 0) | (imm12_s > 65534)))
-        | (is_mem1 & ((imm12_s < 0) | (imm12_s > 65535)))
-    )
+        imm12_u = (im0 & 0xF) | ((im1 & 0xF) << 4) | ((im2 & 0xF) << 8)
+        imm12_s = torch.where(imm12_u >= 2048, imm12_u - 4096, imm12_u)
+        is_mem4 = (op == OP_LW) | (op == OP_SW)
+        is_mem2 = (op == OP_LH) | (op == OP_LHU) | (op == OP_SH)
+        is_mem1 = (op == OP_LB) | (op == OP_LBU) | (op == OP_SB)
+        err_mem = is_act & (~err_field) & (rs1 == 0) & (
+            (is_mem4 & (((imm12_s & 3) != 0) | (imm12_s < 0) | (imm12_s > 65532)))
+            | (is_mem2 & (((imm12_s & 1) != 0) | (imm12_s < 0) | (imm12_s > 65534)))
+            | (is_mem1 & ((imm12_s < 0) | (imm12_s > 65535)))
+        )
 
-    imm_b = (im0 & 0xF) | ((im1 & 0xF) << 4)
-    err_br = is_br & (~err_field) & ((imm_b == 0) | ((imm_b & 3) != 0) | (pos + (imm_b // 4) > L))
+        imm_b = (im0 & 0xF) | ((im1 & 0xF) << 4)
+        err_br = is_br & (~err_field) & ((imm_b == 0) | ((imm_b & 3) != 0) | (pos + (imm_b // 4) > L))
 
-    contra = (~is_mask) & (err_pad | err_field | err_x0 | err_mem | err_br)
-    return contra, ~contra
+        contra = (~is_mask) & (err_pad | err_field | err_x0 | err_mem | err_br)
+        return contra, ~contra
+else:
+    def check_rung36_contradictions_torch(tuples):  # type: ignore[misc]
+        raise ImportError("PyTorch is required for check_rung36_contradictions_torch()")
 
 
 def _sext(val: int, bits: int) -> int:
