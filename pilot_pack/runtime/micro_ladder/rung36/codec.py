@@ -12,7 +12,10 @@ from __future__ import annotations
 
 from typing import Tuple
 
-import numpy as np
+try:
+    import numpy as np  # Optional: only needed for tensor/batch helpers, not pure-Python DAG checks
+except ImportError:  # pragma: no cover
+    np = None  # type: ignore[assignment]
 try:
     import torch  # Optional: only needed for neural model training/sampling
 except ImportError:  # pragma: no cover
@@ -108,20 +111,24 @@ IMM_VOCAB  = 17
 NUM_FIELDS = 9  # [op, rd, rs1, rs2, im0, im1, im2, im3, im4]
 F_OP, F_RD, F_RS1, F_RS2, F_IM0, F_IM1, F_IM2, F_IM3, F_IM4 = range(NUM_FIELDS)
 
-_FA = np.zeros((NUM_OPS, NUM_FIELDS), dtype=bool)
-_FA[:, F_OP] = True
-_FA[1:27, F_RD] = True            # LUI..LBU
-_FA[3:36, F_RS1] = True           # ADDI..BGEU
-_FA[12:22, F_RS2] = True          # ADD..AND
-_FA[27:36, F_RS2] = True          # SW..SB, BEQ..BGEU
-_FA[OP_LUI:OP_AUIPC + 1, F_IM0 : F_IM4 + 1] = True
-_FA[OP_ADDI:OP_ANDI + 1, F_IM0 : F_IM2 + 1] = True
-_FA[OP_LW:OP_SB + 1, F_IM0 : F_IM2 + 1] = True
-_FA[OP_SLLI:OP_SRAI + 1, F_IM0 : F_IM1 + 1] = True
-_FA[OP_BEQ:OP_BGEU + 1, F_IM0 : F_IM1 + 1] = True  # byte offset 4..96 (fits in 8 bits!)
-
-FIELD_ACTIVE_NP = _FA
-FIELD_ACTIVE_TORCH = torch.from_numpy(_FA.copy())
+if np is not None:
+    _FA = np.zeros((NUM_OPS, NUM_FIELDS), dtype=bool)
+    _FA[:, F_OP] = True
+    _FA[1:27, F_RD] = True            # LUI..LBU
+    _FA[3:36, F_RS1] = True           # ADDI..BGEU
+    _FA[12:22, F_RS2] = True          # ADD..AND
+    _FA[27:36, F_RS2] = True          # SW..SB, BEQ..BGEU
+    _FA[OP_LUI:OP_AUIPC + 1, F_IM0 : F_IM4 + 1] = True
+    _FA[OP_ADDI:OP_ANDI + 1, F_IM0 : F_IM2 + 1] = True
+    _FA[OP_LW:OP_SB + 1, F_IM0 : F_IM2 + 1] = True
+    _FA[OP_SLLI:OP_SRAI + 1, F_IM0 : F_IM1 + 1] = True
+    _FA[OP_BEQ:OP_BGEU + 1, F_IM0 : F_IM1 + 1] = True  # byte offset 4..96 (fits in 8 bits!)
+    FIELD_ACTIVE_NP = _FA
+    FIELD_ACTIVE_TORCH = torch.from_numpy(_FA.copy()) if torch is not None else None
+else:
+    _FA = None  # type: ignore[assignment]
+    FIELD_ACTIVE_NP = None  # type: ignore[assignment]
+    FIELD_ACTIVE_TORCH = None  # type: ignore[assignment]
 
 _I_ALU_F3 = {OP_ADDI: 0, OP_SLTI: 2, OP_SLTIU: 3, OP_XORI: 4, OP_ORI: 6, OP_ANDI: 7}
 _SH_F3_F7 = {OP_SLLI: (1, 0x00), OP_SRLI: (5, 0x00), OP_SRAI: (5, 0x20)}
@@ -160,10 +167,17 @@ def _build_skel_table() -> Tuple[np.ndarray, np.ndarray]:
     return tbl, lut
 
 
-SKEL_TABLE_NP, SKEL_LUT_NP = _build_skel_table()
-NUM_SKELS = int(len(SKEL_TABLE_NP))  # 24,159
-SKEL_TABLE_TORCH = torch.from_numpy(SKEL_TABLE_NP.copy())
-SKEL_LUT_TORCH = torch.from_numpy(SKEL_LUT_NP.copy())
+if np is not None:
+    SKEL_TABLE_NP, SKEL_LUT_NP = _build_skel_table()
+    NUM_SKELS = int(len(SKEL_TABLE_NP))  # 24,159
+    SKEL_TABLE_TORCH = torch.from_numpy(SKEL_TABLE_NP.copy()) if torch is not None else None
+    SKEL_LUT_TORCH = torch.from_numpy(SKEL_LUT_NP.copy()) if torch is not None else None
+else:
+    SKEL_TABLE_NP = None  # type: ignore[assignment]
+    SKEL_LUT_NP = None  # type: ignore[assignment]
+    NUM_SKELS = 24159
+    SKEL_TABLE_TORCH = None  # type: ignore[assignment]
+    SKEL_LUT_TORCH = None  # type: ignore[assignment]
 
 
 def enc_b(imm_bytes: int, rs2: int, rs1: int, f3: int) -> int:
